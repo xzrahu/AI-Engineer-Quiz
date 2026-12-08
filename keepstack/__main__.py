@@ -15,7 +15,7 @@ import uvicorn
 def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "seed":
         from .seed import run_seed
-        run_seed()
+        run_seed(search_demo="--search-demo" in sys.argv[2:])
         return
     if len(sys.argv) > 1 and sys.argv[1] == "reindex":
         from . import vision

@@ -3,12 +3,13 @@
 All sample media is generated on the fly (gradients, shapes, labelled
 cards) so there is no bundled binary and nothing proprietary. Run with::
 
-    python -m keepstack seed
+    python -m keepstack seed [--search-demo]
 """
 from __future__ import annotations
 
 import io
 import random
+import uuid as uuidlib
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -63,7 +64,7 @@ def _make_image(idx: int, label: str) -> bytes:
     return buf.getvalue()
 
 
-def run_seed() -> None:
+def run_seed(*, search_demo: bool = False) -> None:
     init_db()
     conn = get_conn()
     # ensure admin exists (startup hook normally does this, but seed runs standalone)
@@ -101,7 +102,6 @@ def run_seed() -> None:
             created.append(asset["id"])
 
     # collections
-    import uuid as uuidlib
     cols = {}
     for name, desc in [("Civic Communications", "Posters, banners, notices for public outreach"),
                        ("Environment & Survey", "Coastal, watershed, and terrain imagery"),
@@ -130,7 +130,52 @@ def run_seed() -> None:
     conn.commit()
 
     print(f"Seeded {len(created)} assets, {len(cols)} collections, and demo users.")
+    if search_demo:
+        _seed_search_demo(admin, cols["Environment & Survey"])
     print("Sign in as admin/admin (also: curator, contributor, viewer / demo1234).")
+
+
+def _seed_search_demo(admin: dict, other_collection: int) -> None:
+    with transaction() as conn:
+        cur = conn.execute(
+            "INSERT INTO collections (uuid, name, description, created_by, created_at) VALUES (?, ?, ?, ?, ?)",
+            (str(uuidlib.uuid4()), "Harbor Outreach", "Sample assets for the search exercise", admin["id"], now_iso()),
+        )
+        collection_id = cur.lastrowid
+
+    approved = ("approved", "campaign")
+    samples = [
+        (f"Harbor outreach {i:02}", approved, collection_id, "active")
+        for i in range(1, 31)
+    ] + [
+        ("Harbor internal draft", (*approved, "internal"), collection_id, "active"),
+        ("Harbor unapproved", ("campaign",), collection_id, "active"),
+        ("Hilltop outreach", approved, collection_id, "active"),
+        ("Harbor elsewhere", approved, other_collection, "active"),
+        ("Harbor deleted", approved, collection_id, "deleted"),
+    ]
+    for i, (title, tags, cid, status) in enumerate(samples, start=1):
+        asset = ingest.ingest_stream(
+            io.BytesIO(_make_image(i, title)), f"quiz-sample-{i:02}.jpg", user=admin, run_ai=False, title=title,
+        )
+        day = 1 if i <= 2 else 2 if i <= 27 else 3
+        date = f"2026-06-{day:02}T09:00:00Z"
+        description = '港口宣传，"已审核"\n第二行, Harbor outreach' if i == 1 else title
+        if i == 1:
+            tags = (*tags, 'press, "港口"')
+        with transaction() as conn:
+            conn.execute("UPDATE assets SET description = ?, created_at = ?, status = ? WHERE id = ?",
+                         (description, date, status, asset["id"]))
+            for tag in tags:
+                conn.execute("INSERT OR IGNORE INTO tags (name) VALUES (?)", (tag,))
+                conn.execute(
+                    "INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) SELECT ?, id FROM tags WHERE name = ?",
+                    (asset["id"], tag),
+                )
+            conn.execute("INSERT OR IGNORE INTO collection_assets (collection_id, asset_id) VALUES (?, ?)",
+                         (cid, asset["id"]))
+            ingest.reindex_fts(asset["id"], conn=conn)
+    print("Seeded Harbor Outreach with 30 matching assets and five sample exclusions.")
 
 
 if __name__ == "__main__":
