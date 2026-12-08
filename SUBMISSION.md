@@ -1,6 +1,6 @@
 # 素材检索与结果导出
 
-工作分支为 `quiz/asset-search-export`，基于题目仓库的 `3aa137ccde6f981981582f6f71b81448c72a9dab` 开发。最终提交可在交付目录运行 `git rev-parse HEAD` 查看。本次交付为带完整 Git 历史的本地仓库，GitHub Fork 和远程推送待正式提交时完成。[题目仓库](https://github.com/Qiyin-Tech/AI-Engineer-Quiz)
+工作分支为 `quiz/asset-search-export`，基于题目仓库的 `3aa137ccde6f981981582f6f71b81448c72a9dab` 开发。最终提交是该分支的 HEAD，可在交付目录运行 `git rev-parse HEAD` 查看。[评审仓库](https://github.com/xzrahu/AI-Engineer-Quiz) · [开发分支](https://github.com/xzrahu/AI-Engineer-Quiz/tree/quiz/asset-search-export)
 
 ## 运行与复现
 
