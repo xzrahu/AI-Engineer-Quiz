@@ -173,21 +173,37 @@ async def upload_assets(
     return {"created": results}
 
 
-@app.get("/api/assets")
-def list_assets(
+def asset_search_filters(
     q: str = "",
     media_type: Optional[str] = None,
     tag: Optional[str] = None,
-    collection_id: Optional[int] = None,
-    status: str = "active",
+    include_tags: Optional[list[str]] = Query(None),
+    exclude_tags: Optional[list[str]] = Query(None),
+    collection_id: Optional[int] = Query(None, ge=1, le=2**63 - 1),
     sort: str = "newest",
+):
+    return dict(q=q, media_type=media_type, tag=tag, include_tags=include_tags,
+                exclude_tags=exclude_tags, collection_id=collection_id, sort=sort)
+
+
+@app.get("/api/assets")
+def list_assets(
+    filters: dict = Depends(asset_search_filters),
     mode: str = "keyword",
-    limit: int = Query(60, le=200),
-    offset: int = 0,
+    limit: int = Query(60, ge=1, le=200),
+    offset: int = Query(0, ge=0, le=2**63 - 1),
     user: dict = Depends(require_user),
 ):
-    return search.search(q=q, media_type=media_type, tag=tag, collection_id=collection_id,
-                         status=status, sort=sort, mode=mode, limit=limit, offset=offset)
+    return search.search(**filters, mode=mode, limit=limit, offset=offset)
+
+
+@app.get("/api/assets/export.csv")
+def export_assets(filters: dict = Depends(asset_search_filters), user: dict = Depends(require_user)):
+    return Response(
+        content=search.export_csv(**filters), media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="keepstack-assets.csv"',
+                 "Cache-Control": "no-store"},
+    )
 
 
 def _get_asset_or_404(uuid: str) -> dict:
@@ -237,7 +253,7 @@ def update_asset(uuid: str, request: Request, body: dict = Body(...),
         vals.extend([now_iso(), a["id"]])
         with transaction() as conn:
             conn.execute(f"UPDATE assets SET {', '.join(sets)} WHERE id = ?", vals)
-        ingest.reindex_fts(a["id"])
+            ingest.reindex_fts(a["id"], conn=conn)
         ingest.reindex_embedding(a["id"])
         log("asset.update", user=user, target_type="asset", target_id=uuid,
             detail=",".join(body.keys()), ip=client_ip(request))
@@ -301,7 +317,7 @@ def add_tag(uuid: str, request: Request, body: dict = Body(...),
         tid = conn.execute("SELECT id FROM tags WHERE name = ?", (name,)).fetchone()["id"]
         conn.execute("INSERT OR IGNORE INTO asset_tags (asset_id, tag_id, source) VALUES (?,?,?)",
                      (a["id"], tid, "manual"))
-    ingest.reindex_fts(a["id"])
+        ingest.reindex_fts(a["id"], conn=conn)
     ingest.reindex_embedding(a["id"])
     log("tag.add", user=user, target_type="asset", target_id=uuid, detail=name)
     return {"ok": True}
@@ -314,7 +330,7 @@ def remove_tag(uuid: str, name: str, user: dict = Depends(require_role("contribu
         conn.execute(
             "DELETE FROM asset_tags WHERE asset_id = ? AND tag_id = "
             "(SELECT id FROM tags WHERE name = ?)", (a["id"], name.lower()))
-    ingest.reindex_fts(a["id"])
+        ingest.reindex_fts(a["id"], conn=conn)
     return {"ok": True}
 
 
