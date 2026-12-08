@@ -30,11 +30,7 @@
         <strong>Keepstack</strong>
       </div>
       <div class="search-box">
-        <input id="search" placeholder="Search assets, tags, metadata...">
-        <select id="search-mode" title="Search mode">
-          <option value="keyword">Keyword</option>
-          <option value="semantic">Semantic</option>
-        </select>
+        <input id="search" type="search" aria-label="Search assets" placeholder="Search assets, tags, metadata…">
       </div>
       <div class="topbar-right">
         <button id="btn-upload" class="btn btn-primary">Upload</button>
@@ -55,34 +51,76 @@
           <button class="nav-item admin-only" data-view="audit">Audit log</button>
         </nav>
 
-        <div id="facets" class="facets">
-          <div class="facet-group">
-            <h4>Media type</h4>
-            <ul id="facet-media"></ul>
-          </div>
-          <div class="facet-group">
-            <h4>Top tags</h4>
-            <ul id="facet-tags"></ul>
-          </div>
-        </div>
       </aside>
 
       <main class="content">
         <div id="view-library" class="view">
           <div class="view-head">
-            <h2 id="result-title">Library</h2>
-            <div class="view-controls">
-              <span id="active-filter" class="chip hidden"></span>
-              <select id="sort">
-                <option value="newest">Newest</option>
-                <option value="oldest">Oldest</option>
-                <option value="name">Name</option>
-                <option value="largest">Largest</option>
-              </select>
-            </div>
+            <h2>Library</h2>
+            <button id="export-csv" type="button" class="btn btn-primary">Export CSV</button>
           </div>
-          <div id="grid" class="grid"></div>
-          <div id="empty" class="empty hidden">No assets yet. Click Upload to get started.</div>
+          <section class="library-filters" aria-label="Asset filters">
+            <div class="filter-fields">
+              <div class="filter-field">
+                <label for="filter-collection">Collection</label>
+                <select id="filter-collection"><option value="">All collections</option></select>
+              </div>
+              <div class="filter-field">
+                <label for="filter-media">Media type</label>
+                <select id="filter-media">
+                  <option value="">All types</option>
+                  <option value="image">Image</option>
+                  <option value="video">Video</option>
+                  <option value="audio">Audio</option>
+                  <option value="document">Document</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+              <div class="filter-field">
+                <label for="sort">Sort by</label>
+                <select id="sort">
+                  <option value="newest">Created, newest first</option>
+                  <option value="oldest">Created, oldest first</option>
+                  <option value="name">Name</option>
+                  <option value="largest">Largest</option>
+                </select>
+              </div>
+            </div>
+            <div class="tag-fields">
+              <div class="filter-field">
+                <label for="include-tag">Include tags</label>
+                <form id="include-tag-form" class="tag-entry">
+                  <input id="include-tag" type="text" list="filter-tag-names" placeholder="Enter a tag name" autocomplete="off">
+                  <button class="btn" aria-label="Add included tag">Add</button>
+                </form>
+                <div id="included-tags" class="tag-chips" aria-label="Included tags"></div>
+              </div>
+              <div class="filter-field">
+                <label for="exclude-tag">Exclude tags</label>
+                <form id="exclude-tag-form" class="tag-entry">
+                  <input id="exclude-tag" type="text" list="filter-tag-names" placeholder="Enter a tag name" autocomplete="off">
+                  <button class="btn" aria-label="Add excluded tag">Add</button>
+                </form>
+                <div id="excluded-tags" class="tag-chips" aria-label="Excluded tags"></div>
+              </div>
+              <datalist id="filter-tag-names"></datalist>
+            </div>
+          </section>
+          <div class="library-summary">
+            <p id="result-count" class="muted" role="status"></p>
+            <nav class="pagination" aria-label="Asset pages">
+              <button id="previous-page" class="btn" type="button" disabled>Previous</button>
+              <span id="page-info" class="muted">Page 1 of 1</span>
+              <button id="next-page" class="btn" type="button" disabled>Next</button>
+            </nav>
+            <button id="clear-filters" type="button" class="btn btn-ghost">Clear filters</button>
+          </div>
+          <div id="grid" class="grid" aria-busy="false"></div>
+          <div id="empty" class="empty hidden">No matching assets. Change or clear your filters.</div>
+          <div id="library-error" class="empty hidden">
+            <p role="alert">Could not load assets.</p>
+            <button id="retry-library" type="button" class="btn">Retry</button>
+          </div>
         </div>
 
         <div id="view-collections" class="view hidden">
@@ -145,7 +183,7 @@
     </div>
   </div>
 
-  <div id="toast" class="toast hidden"></div>
+  <div id="toast" class="toast hidden" role="status"></div>
 
   <script src="/app.js"></script>
 </body>
