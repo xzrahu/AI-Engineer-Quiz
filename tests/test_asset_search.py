@@ -2,14 +2,10 @@ import csv
 import io
 import json
 import threading
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
-
-from keepstack import db, ingest
-from keepstack.app import app
-from keepstack.config import config
-
 
 SPECIAL_TAG = 'press, "港口"'
 CSV_FIELDS = ["uuid", "title", "description", "filename", "media_type", "tags", "created_at"]
@@ -17,6 +13,10 @@ CSV_FIELDS = ["uuid", "title", "description", "filename", "media_type", "tags", 
 
 @pytest.fixture
 def catalog(tmp_path, monkeypatch):
+    from keepstack import db, ingest
+    from keepstack.app import app
+    from keepstack.config import config
+
     for key, path in {
         "data_dir": tmp_path,
         "db_path": tmp_path / "test.db",
@@ -114,6 +114,8 @@ def test_blank_and_special_input(catalog):
     assert page(catalog, include_tags=[SPECIAL_TAG])["total"] == 5
     assert page(catalog, include_tags=["press"])["total"] == 0
     assert page(catalog, status="deleted")["total"] == 11
+    assert page(catalog, q="harbor", collection_id=1, tag="CAMPAIGN", media_type="image")["total"] == 7
+    assert page(catalog, include_tags=["Campaign"], exclude_tags=[" campaign "])["total"] == 0
     assert export(catalog, include_tags=["Campaign"], exclude_tags=[" campaign "]) == []
 
 
@@ -141,3 +143,13 @@ def test_asset_edits_appear_in_both_keyword_and_tag_search(catalog):
     assert catalog.delete("/api/assets/a/tags/freshlabel").status_code == 200
     assert page(catalog, q="freshlabel")["total"] == 0
     assert export(catalog, include_tags=["freshlabel"]) == []
+
+
+def test_tag_with_slash_can_be_removed(catalog):
+    tag = "freshlabel/港口"
+    url = "/api/assets/a/tags"
+    assert catalog.post(url, json={"name": tag}).status_code == 200
+    assert page(catalog, include_tags=[tag])["total"] == 1
+    assert catalog.delete(f"{url}/{quote(tag, safe='')}").status_code == 200
+    assert page(catalog, q="freshlabel")["total"] == 0
+    assert export(catalog, include_tags=[tag]) == []
